@@ -1,0 +1,346 @@
+# 🚚 Backhaul Logistics Platform
+## ER Diagram & System Architecture Documentation
+A web-based logistics marketplace that connects **Shippers** with **Carriers** to optimize
+unused truck capacity during return journeys (Backhauls).
+The platform reduces:
+- Empty vehicle movement
+- Deadhead miles
+- Transportation cost
+while improving:
+- Fleet utilization
+- Carrier revenue
+- Delivery efficiency
+---
+# 📌 System Overview
+The platform works by matching:
+```
+Shipper Cargo Request
+|
+v
+Route Matching Engine
+|
+v
+Carrier Available Trip
+|
+v
+Booking Confirmation
+```
+A carrier travelling from:
+```
+Origin Hub ---------------- Destination Hub
+```
+can accept additional cargo that needs delivery to an intermediate waypoint:
+```
+Origin Hub -------- Waypoint X
+```
+if the waypoint lies on the existing route.
+---
+# ️ System Architecture
+```
++-------------+
+| Shipper |
++-------------+
+|
+|
+v
++----------------+
+| Freight Request|
++----------------+
+|
+v
++----------------+
+| Matching Engine|
++----------------+
+|
+|
+v
++--------------+
+| Carrier |
++--------------+
+|
+v
++--------------+
+| Scheduled Trip|
++--------------+
+|
+v
++--------------+
+| Booking |
++--------------+
+```
+---
+# ️ Entity Relationship Diagram
+```mermaid
+erDiagram
+USERS {
+int UserID PK
+string FullName
+string ContactNumber
+string Email
+string Role
+}
+VEHICLES {
+int VehicleID PK
+int CarrierID FK
+string LicensePlate
+float MaxWeightCapacity
+float VolumeCapacity
+string VehicleType
+}
+SCHEDULED_TRIPS {
+int TripID PK
+int VehicleID FK
+string OriginHub
+string DestinationHub
+datetime DepartureTime
+float AvailableCapacity
+string Status
+}
+FREIGHT_REQUESTS {
+int RequestID PK
+int ShipperID FK
+string PickupLocation
+string DropoffLocation
+string CargoType
+float Weight
+float Volume
+string Status
+}
+BOOKINGS {int BookingID PK
+int TripID FK
+int RequestID FK
+decimal NegotiatedRate
+datetime BookingTime
+string PaymentStatus
+}
+USERS ||--o{ VEHICLES : owns
+USERS ||--o{ FREIGHT_REQUESTS : creates
+VEHICLES ||--o{ SCHEDULED_TRIPS : operates
+SCHEDULED_TRIPS ||--o{ BOOKINGS : accepts
+FREIGHT_REQUESTS ||--|| BOOKINGS : matched
+```
+---
+# 📚 Database Entities
+## USERS
+Stores all platform users.
+| Field | Description |
+|---|---|
+| UserID | Primary Key |
+| FullName | User/company name |
+| ContactNumber | Phone number |
+| Email | Login identity |
+| Role | Shipper / Carrier |
+---
+## VEHICLES
+Stores carrier vehicle information.
+| Field | Description |
+|---|---|
+| VehicleID | Vehicle identifier |
+| CarrierID | Vehicle owner |
+| LicensePlate | Registration number |
+| MaxWeightCapacity | Maximum load |
+| VolumeCapacity | Cargo volume |
+| VehicleType | Truck category |
+Examples:
+- Flatbed
+- Reefer
+- Container Truck
+- Box Truck
+---
+## SCHEDULED_TRIPS
+Represents carrier journeys.
+| Field | Description |
+|-|-|
+| TripID | Trip identifier |
+| VehicleID | Assigned vehicle |
+| OriginHub | Starting point |
+| DestinationHub | Final destination |
+| DepartureTime | Journey time |
+| AvailableCapacity | Remaining capacity |
+| Status | Trip state |
+Trip Status:
+```
+Active
+In Transit
+Completed
+Cancelled
+```
+---
+## FREIGHT_REQUESTS
+Created by shippers.
+| Field | Description |
+|-|-|
+| RequestID | Request ID |
+| ShipperID | Request owner |
+| PickupLocation | Cargo pickup |
+| DropoffLocation | Delivery point |
+| CargoType | Goods type || Weight | Cargo weight |
+| Volume | Required space |
+| Status | Request status |
+---
+## BOOKINGS
+Connects a shipment with a carrier trip.
+```
+Trip + Freight Request = Booking
+```
+Fields:
+| Field | Description |
+|-|-|
+| BookingID | Booking identifier |
+| TripID | Selected trip |
+| RequestID | Selected cargo |
+| NegotiatedRate | Agreed price |
+| BookingTime | Confirmation |
+| PaymentStatus | Payment tracking |
+---
+# 🔗 Relationship Rules
+## Carrier → Vehicle
+```
+One Carrier
+|
++---- Many Vehicles
+```
+---
+## Vehicle → Scheduled Trips
+```
+One Vehicle
+|
++---- Many Trips
+```## Shipper → Freight Requests
+```
+One Shipper
+|
++---- Many Requests
+```
+---
+## Trip → Bookings
+```
+One Trip
+|
++---- Many Bookings
+```
+---
+# 🧠 Backhaul Matching Algorithm
+## Problem
+Carrier route:
+```
+Chennai ---------------- Bangalore
+```
+Available capacity:
+```
+1000 kg
+```
+Shipper request:
+```
+Chennai -------- Vellore
+```
+Cargo:
+```
+500 kg
+```The system checks:
+1. Is capacity available?
+2. Is the destination on the route?
+3. Is the delivery within allowed route deviation?
+If yes:
+```
+Booking Created
+```
+---
+# 🌍 Spatial Route Validation
+Locations are converted into:
+```
+Latitude
+Longitude
+```
+The platform creates a route line:
+```
+Origin ---------------- Destination
+|
+|
+Waypoint
+```
+The waypoint must exist inside a route buffer zone.
+---
+# 🧮 Matching Query Example
+Using PostGIS:
+```sql
+SELECT
+TripID,
+VehicleID,
+AvailableCapacity
+FROM ScheduledTrips
+WHERE Status='Active'
+AND AvailableCapacity >= CargoWeight
+AND ST_Contains(
+ST_Buffer(RouteLine, BufferDistance),
+DropLocation
+);
+```
+---
+# 🔄 Matching Workflow
+```
+Receive Shipment Request
+|
+v
+Convert Locations
+|
+v
+Find Active Trips
+|
+v
+Check Vehicle Capacity
+|
+v
+Validate Route
+|
+v
+Create Booking
+|
+v
+Update Capacity
+```
+---
+# 🚀 Future Enhancements
+## AI Route Prediction
+Predict:
+- Best backhaul opportunities
+- Demand areas
+- Fuel savings
+## Dynamic Pricing
+Based on:
+- Distance
+- Cargo weight
+- Demand
+- Vehicle type
+## Real-Time Tracking
+Using:
+- GPS
+- IoT devices
+- Driver mobile app
+---
+# ️ Suggested Technology Stack
+## Backend
+- Java Spring Boot
+- Node.js
+- REST APIs
+## Database
+- PostgreSQL
+- PostGIS
+## Frontend
+- React
+- Next.js
+## Maps
+- Google Maps API
+- OpenStreetMap
+## Cloud
+- AWS
+- Azure
+- Google Cloud
+---
+# ✅ Conclusion
+The Backhaul Logistics Platform creates a smart freight-sharing ecosystem by combining:
+- Route intelligence
+- Capacity optimization
+- Spatial algorithms
+- Digital freight marketplace
+The goal is to transform empty truck journeys into profitable logistics opportunities.
